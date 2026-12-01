@@ -64,4 +64,4 @@ kotlin {
 
 flutter {
     source = "../.."
-}=
+}
