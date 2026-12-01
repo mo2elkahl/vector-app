@@ -1,167 +1,15 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../models/brushes.dart';
 import '../models/document.dart';
 import '../services/project_io.dart';
 import 'editor_state.dart';
+import 'khattat_theme.dart';
 
-// ------------------------------------------------------------------ helpers
-
-class _SliderRow extends StatelessWidget {
-  final String label;
-  final double value;
-  final double min, max;
-  final ValueChanged<double> onChanged;
-  final String Function(double)? format;
-
-  const _SliderRow({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-    this.format,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 13))),
-        Expanded(
-          child: Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            onChanged: onChanged,
-          ),
-        ),
-        SizedBox(
-          width: 48,
-          child: Text(
-            format != null ? format!(value) : value.toStringAsFixed(1),
-            textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _NumField extends StatelessWidget {
-  final String label;
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  const _NumField({required this.label, required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 82,
-      child: TextFormField(
-        initialValue: value.toStringAsFixed(0),
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          isDense: true,
-        ),
-        onFieldSubmitted: (v) {
-          final d = double.tryParse(v);
-          if (d != null) onChanged(d);
-        },
-      ),
-    );
-  }
-}
-
-const List<int> _palette = [
-  0xFF1C1E22, 0xFFFFFFFF, 0xFFD4AF37, 0xFFC0392B, 0xFFE74C3C, 0xFFE67E22,
-  0xFFF1C40F, 0xFF2ECC71, 0xFF27AE60, 0xFF1ABC9C, 0xFF3498DB, 0xFF2980B9,
-  0xFF9B59B6, 0xFF8E44AD, 0xFFEC87BF, 0xFF795548, 0xFF607D8B, 0xFF000000,
-];
-
-class _ColorRow extends StatelessWidget {
-  final String label;
-  final int color;
-  final ValueChanged<int> onChanged;
-
-  const _ColorRow({required this.label, required this.color, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: _palette
-              .map((c) => GestureDetector(
-                    onTap: () => onChanged(c),
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: c == color ? Colors.blue : Colors.grey.shade400,
-                          width: c == color ? 3 : 1,
-                        ),
-                      ),
-                    ),
-                  ))
-              .toList(),
-        ),
-      ],
-    );
-  }
-}
-
-Widget _section(String title, List<Widget> children) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-      ),
-      ...children,
-    ],
-  );
-}
-
-Future<void> showPanel(BuildContext context, String title, Widget child) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (context) => DraggableScrollableSheet(
-      initialChildSize: 0.75,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (context, scroll) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Column(
-          children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Expanded(child: SingleChildScrollView(controller: scroll, child: child)),
-          ],
-        ),
-      ),
-    ),
-  );
-}
+/// Opens another panel from inside a panel (used by «أدوات PL»).
+typedef OpenPanel = void Function(String title, Widget panel);
 
 // ------------------------------------------------------------------ layers
 
@@ -179,29 +27,39 @@ class LayersPanel extends StatelessWidget {
           Row(
             children: [
               ElevatedButton.icon(
-                onPressed: () => st.addLayer('Layer ${st.doc.layers.length + 1}'),
+                onPressed: () =>
+                    st.addLayer('طبقة ${st.doc.layers.length + 1}'),
                 icon: const Icon(Icons.add),
-                label: const Text('New layer'),
+                label: const Text('طبقة جديدة'),
               ),
             ],
           ),
           ...st.doc.layers.reversed.map((layer) {
             final isActive = layer.id == st.selectedLayerId;
             return Card(
-              color: isActive ? Colors.blue.shade50 : null,
+              color: isActive
+                  ? const Color(0x33D4AF37)
+                  : KColors.card,
               child: ExpansionTile(
                 key: ValueKey(layer.id),
+                iconColor: KColors.inkSoft,
                 title: Row(
                   children: [
                     IconButton(
-                      icon: Icon(layer.visible ? Icons.visibility : Icons.visibility_off, size: 20),
+                      icon: Icon(
+                          layer.visible
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                          size: 20),
                       onPressed: () {
                         layer.visible = !layer.visible;
                         st.touch();
                       },
                     ),
                     IconButton(
-                      icon: Icon(layer.locked ? Icons.lock : Icons.lock_open, size: 20),
+                      icon: Icon(
+                          layer.locked ? Icons.lock : Icons.lock_open,
+                          size: 20),
                       onPressed: () {
                         layer.locked = !layer.locked;
                         st.touch();
@@ -213,7 +71,11 @@ class LayersPanel extends StatelessWidget {
                           st.selectedLayerId = layer.id;
                           st.touch();
                         },
-                        child: Text(layer.name, style: TextStyle(fontWeight: isActive ? FontWeight.bold : FontWeight.normal)),
+                        child: Text(layer.name,
+                            style: TextStyle(
+                                fontWeight: isActive
+                                    ? FontWeight.bold
+                                    : FontWeight.normal)),
                       ),
                     ),
                     Text('${layer.objects.length}'),
@@ -224,6 +86,7 @@ class LayersPanel extends StatelessWidget {
                   return ListTile(
                     dense: true,
                     selected: selected,
+                    selectedColor: KColors.gold,
                     leading: Icon(_kindIcon(o.kind), size: 18),
                     title: Text(o.name, style: const TextStyle(fontSize: 13)),
                     onTap: () {
@@ -293,49 +156,71 @@ class AlignPanel extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${sel.length} object(s) selected', style: const TextStyle(fontSize: 13)),
-            _section('Align (selection)', [
+            Text('المحدد: ${sel.length} عنصر',
+                style: const TextStyle(fontSize: 13)),
+            if (sel.length < 2)
+              const Text(
+                'المحاذاة تحتاج عنصرين على الأقل.',
+                style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+              ),
+            KSection('محاذاة (المحدد)', [
               Wrap(
                 spacing: 6,
+                runSpacing: 6,
                 children: [
-                  _alignBtn('Left', Icons.align_horizontal_left, () => st.align('left')),
-                  _alignBtn('Center H', Icons.align_horizontal_center, () => st.align('centerH')),
-                  _alignBtn('Right', Icons.align_horizontal_right, () => st.align('right')),
-                  _alignBtn('Top', Icons.align_vertical_top, () => st.align('top')),
-                  _alignBtn('Center V', Icons.align_vertical_center, () => st.align('centerV')),
-                  _alignBtn('Bottom', Icons.align_vertical_bottom, () => st.align('bottom')),
+                  _alignBtn('يسار', Icons.align_horizontal_left,
+                      () => st.align('left')),
+                  _alignBtn('وسط أفقي', Icons.align_horizontal_center,
+                      () => st.align('centerH')),
+                  _alignBtn('يمين', Icons.align_horizontal_right,
+                      () => st.align('right')),
+                  _alignBtn('أعلى', Icons.align_vertical_top,
+                      () => st.align('top')),
+                  _alignBtn('وسط عمودي', Icons.align_vertical_center,
+                      () => st.align('centerV')),
+                  _alignBtn('أسفل', Icons.align_vertical_bottom,
+                      () => st.align('bottom')),
                 ],
               ),
             ]),
-            _section('Align to artboard', [
+            KSection('محاذاة للوحة الرسم', [
               Wrap(
                 spacing: 6,
                 children: [
-                  _alignBtn('Center H', Icons.center_focus_strong, () => st.align('centerArtboardH')),
-                  _alignBtn('Center V', Icons.center_focus_weak, () => st.align('centerArtboardV')),
+                  _alignBtn('توسيط أفقي', Icons.center_focus_strong,
+                      () => st.align('centerArtboardH')),
+                  _alignBtn('توسيط عمودي', Icons.center_focus_weak,
+                      () => st.align('centerArtboardV')),
                 ],
               ),
             ]),
-            _section('Distribute', [
+            KSection('توزيع', [
               Wrap(
                 spacing: 6,
                 children: [
-                  _alignBtn('Horizontal', Icons.horizontal_distribute, () => st.distribute('h')),
-                  _alignBtn('Vertical', Icons.vertical_distribute, () => st.distribute('v')),
+                  _alignBtn('أفقي', Icons.horizontal_distribute,
+                      () => st.distribute('h')),
+                  _alignBtn('عمودي', Icons.vertical_distribute,
+                      () => st.distribute('v')),
                 ],
               ),
+              if (sel.length < 3)
+                const Text(
+                  'التوزيع يحتاج 3 عناصر على الأقل.',
+                  style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+                ),
             ]),
-            _section('Flip', [
+            KSection('قلب', [
               Wrap(
                 spacing: 6,
                 children: [
-                  _alignBtn('Flip H', Icons.flip, () {
+                  _alignBtn('قلب أفقي', Icons.flip, () {
                     for (final o in sel) {
                       o.flipH = !o.flipH;
                     }
                     st.commit();
                   }),
-                  _alignBtn('Flip V', Icons.flip, () {
+                  _alignBtn('قلب عمودي', Icons.flip, () {
                     for (final o in sel) {
                       o.flipV = !o.flipV;
                     }
@@ -372,7 +257,7 @@ class TransformPanel extends StatelessWidget {
       builder: (context, _) {
         final o = st.singleSelection;
         if (o == null) {
-          return const Text('Select one object to transform it.');
+          return const Text('حدد عنصراً واحداً لتحويله.');
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,17 +266,41 @@ class TransformPanel extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                _NumField(label: 'X', value: o.x, onChanged: (v) { o.x = v; st.commit(); }),
+                KNumField(
+                    label: 'X',
+                    value: o.x,
+                    onChanged: (v) {
+                      o.x = v;
+                      st.commit();
+                    }),
                 const SizedBox(width: 8),
-                _NumField(label: 'Y', value: o.y, onChanged: (v) { o.y = v; st.commit(); }),
+                KNumField(
+                    label: 'Y',
+                    value: o.y,
+                    onChanged: (v) {
+                      o.y = v;
+                      st.commit();
+                    }),
                 const SizedBox(width: 8),
-                _NumField(label: 'W', value: o.w, onChanged: (v) { o.w = v.clamp(1, 4000); st.commit(); }),
+                KNumField(
+                    label: 'عرض',
+                    value: o.w,
+                    onChanged: (v) {
+                      o.w = v.clamp(1, 4000);
+                      st.commit();
+                    }),
                 const SizedBox(width: 8),
-                _NumField(label: 'H', value: o.h, onChanged: (v) { o.h = v.clamp(1, 4000); st.commit(); }),
+                KNumField(
+                    label: 'ارتفاع',
+                    value: o.h,
+                    onChanged: (v) {
+                      o.h = v.clamp(1, 4000);
+                      st.commit();
+                    }),
               ],
             ),
-            _SliderRow(
-              label: 'Rotation °',
+            KSliderRow(
+              label: 'تدوير °',
               value: o.rotationDeg,
               min: -180,
               max: 180,
@@ -401,8 +310,8 @@ class TransformPanel extends StatelessWidget {
               },
               format: (v) => v.toStringAsFixed(0),
             ),
-            _SliderRow(
-              label: 'Shear °',
+            KSliderRow(
+              label: 'إمالة °',
               value: o.shearDeg,
               min: -45,
               max: 45,
@@ -413,7 +322,10 @@ class TransformPanel extends StatelessWidget {
               format: (v) => v.toStringAsFixed(0),
             ),
             const SizedBox(height: 8),
-            Text('Artboard: ${st.doc.artboardW.toStringAsFixed(0)} × ${st.doc.artboardH.toStringAsFixed(0)} pt — tap empty canvas to select it, then drag its orange handles to resize by hand.'),
+            Text(
+              'لوحة الرسم: ${st.doc.artboardW.toStringAsFixed(0)} × ${st.doc.artboardH.toStringAsFixed(0)} — اضغط على مساحة فارغة لتحديد اللوحة، ثم اسحب مقابضها البرتقالية لتغيير مقاسها بيدك.',
+              style: const TextStyle(fontSize: 12, color: KColors.inkSoft),
+            ),
           ],
         );
       },
@@ -434,13 +346,13 @@ class AppearancePanel extends StatelessWidget {
       builder: (context, _) {
         final o = st.singleSelection;
         if (o == null) {
-          return const Text('Select an object to change its appearance.');
+          return const Text('حدد عنصراً لتغيير مظهره.');
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _ColorRow(
-              label: 'Fill',
+            KColorRow(
+              label: 'تعبئة',
               color: o.fill.color,
               onChanged: (c) {
                 o.fill = o.fill.copyWith(color: c, gradient: false);
@@ -449,20 +361,22 @@ class AppearancePanel extends StatelessWidget {
             ),
             Row(
               children: [
-                const Text('Gradient', style: TextStyle(fontSize: 13)),
+                const Text('تدرج', style: TextStyle(fontSize: 13)),
                 Switch(
                   value: o.fill.gradient,
                   onChanged: (v) {
-                    o.fill = o.fill.copyWith(gradient: v, color2: o.fill.color2 ?? 0xFFD4AF37);
+                    o.fill = o.fill.copyWith(
+                        gradient: v, color2: o.fill.color2 ?? 0xFFD4AF37);
                     st.touch();
                   },
                 ),
                 if (o.fill.gradient) ...[
-                  const Text('2nd', style: TextStyle(fontSize: 13)),
+                  const Text('اللون الثاني', style: TextStyle(fontSize: 13)),
                   const SizedBox(width: 6),
                   GestureDetector(
                     onTap: () async {
-                      final c = await _pickColor(context, o.fill.color2 ?? 0xFFD4AF37);
+                      final c = await _pickColor(
+                          context, o.fill.color2 ?? 0xFFD4AF37);
                       if (c != null) {
                         o.fill = o.fill.copyWith(color2: c);
                         st.touch();
@@ -474,12 +388,12 @@ class AppearancePanel extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Color(o.fill.color2 ?? 0xFFD4AF37),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.grey),
+                        border: Border.all(color: KColors.line),
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Text('Radial'),
+                  const Text('شعاعي'),
                   Switch(
                     value: o.fill.radial,
                     onChanged: (v) {
@@ -491,8 +405,8 @@ class AppearancePanel extends StatelessWidget {
               ],
             ),
             if (o.fill.gradient)
-              _SliderRow(
-                label: 'Angle °',
+              KSliderRow(
+                label: 'زاوية °',
                 value: o.fill.angleDeg,
                 min: 0,
                 max: 360,
@@ -502,16 +416,16 @@ class AppearancePanel extends StatelessWidget {
                 },
                 format: (v) => v.toStringAsFixed(0),
               ),
-            _ColorRow(
-              label: 'Stroke',
+            KColorRow(
+              label: 'حدود',
               color: o.stroke.color,
               onChanged: (c) {
                 o.stroke = o.stroke.copyWith(color: c);
                 st.touch();
               },
             ),
-            _SliderRow(
-              label: 'Stroke width',
+            KSliderRow(
+              label: 'سمك الحدود',
               value: o.stroke.width,
               min: 0,
               max: 40,
@@ -523,7 +437,7 @@ class AppearancePanel extends StatelessWidget {
             Row(
               children: [
                 ChoiceChip(
-                  label: const Text('Solid'),
+                  label: const Text('مصمت'),
                   selected: !o.stroke.dashed && !o.stroke.dotted,
                   onSelected: (_) {
                     o.stroke = o.stroke.copyWith(dashed: false, dotted: false);
@@ -532,7 +446,7 @@ class AppearancePanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('Dashed'),
+                  label: const Text('متقطع'),
                   selected: o.stroke.dashed,
                   onSelected: (_) {
                     o.stroke = o.stroke.copyWith(dashed: true, dotted: false);
@@ -541,7 +455,7 @@ class AppearancePanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('Dotted'),
+                  label: const Text('منقّط'),
                   selected: o.stroke.dotted,
                   onSelected: (_) {
                     o.stroke = o.stroke.copyWith(dashed: false, dotted: true);
@@ -550,8 +464,8 @@ class AppearancePanel extends StatelessWidget {
                 ),
               ],
             ),
-            _SliderRow(
-              label: 'Opacity',
+            KSliderRow(
+              label: 'شفافية',
               value: o.opacity,
               min: 0,
               max: 1,
@@ -562,14 +476,17 @@ class AppearancePanel extends StatelessWidget {
               format: (v) => '${(v * 100).round()}%',
             ),
             const SizedBox(height: 6),
-            const Text('Blend mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            const Text('وضع المزج',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             DropdownButton<int>(
               value: o.blendMode,
               isExpanded: true,
+              dropdownColor: KColors.card,
               items: blendModes
                   .asMap()
                   .entries
-                  .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                  .map((e) =>
+                      DropdownMenuItem(value: e.key, child: Text(e.value)))
                   .toList(),
               onChanged: (v) {
                 if (v != null) {
@@ -591,23 +508,47 @@ class AppearancePanel extends StatelessWidget {
     return showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Pick a colour'),
+        title: const Text('اختر لوناً'),
         content: StatefulBuilder(
           builder: (context, setS) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 120, height: 60, color: Color.fromARGB(255, r, g, b)),
-              _SliderRow(label: 'R', value: r.toDouble(), min: 0, max: 255, onChanged: (v) => setS(() => r = v.round()), format: (v) => v.toStringAsFixed(0)),
-              _SliderRow(label: 'G', value: g.toDouble(), min: 0, max: 255, onChanged: (v) => setS(() => g = v.round()), format: (v) => v.toStringAsFixed(0)),
-              _SliderRow(label: 'B', value: b.toDouble(), min: 0, max: 255, onChanged: (v) => setS(() => b = v.round()), format: (v) => v.toStringAsFixed(0)),
+              Container(
+                  width: 120,
+                  height: 60,
+                  color: Color.fromARGB(255, r, g, b)),
+              KSliderRow(
+                  label: 'أحمر',
+                  value: r.toDouble(),
+                  min: 0,
+                  max: 255,
+                  onChanged: (v) => setS(() => r = v.round()),
+                  format: (v) => v.toStringAsFixed(0)),
+              KSliderRow(
+                  label: 'أخضر',
+                  value: g.toDouble(),
+                  min: 0,
+                  max: 255,
+                  onChanged: (v) => setS(() => g = v.round()),
+                  format: (v) => v.toStringAsFixed(0)),
+              KSliderRow(
+                  label: 'أزرق',
+                  value: b.toDouble(),
+                  min: 0,
+                  max: 255,
+                  onChanged: (v) => setS(() => b = v.round()),
+                  format: (v) => v.toStringAsFixed(0)),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           TextButton(
-            onPressed: () => Navigator.pop(context, 0xFF000000 | (r << 16) | (g << 8) | b),
-            child: const Text('OK'),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(
+                context, 0xFF000000 | (r << 16) | (g << 8) | b),
+            child: const Text('تم'),
           ),
         ],
       ),
@@ -625,7 +566,8 @@ class BrushPanel extends StatefulWidget {
   State<BrushPanel> createState() => _BrushPanelState();
 }
 
-class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateMixin {
+class _BrushPanelState extends State<BrushPanel>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   String _category = 'Illustrator';
   String _query = '';
@@ -650,24 +592,25 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Active: ${st.activeBrushName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text('النشطة: ${st.activeBrushName}',
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
         Row(
           children: [
             ChoiceChip(
-              label: const Text('Illustrator (17)'),
+              label: const Text('إليستريتور (17)'),
               selected: _category == 'Illustrator',
               onSelected: (_) => setState(() => _category = 'Illustrator'),
             ),
             const SizedBox(width: 6),
             ChoiceChip(
-              label: const Text('Calligraphy (IP)'),
+              label: const Text('خط عربي (IP)'),
               selected: _category == 'Calligraphy',
               onSelected: (_) => setState(() => _category = 'Calligraphy'),
             ),
             const SizedBox(width: 6),
             ChoiceChip(
-              label: const Text('All 175 (IP)'),
+              label: const Text('الكل 175 (IP)'),
               selected: _category == 'All',
               onSelected: (_) => setState(() => _category = 'All'),
             ),
@@ -675,7 +618,7 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
         ),
         TextField(
           decoration: const InputDecoration(
-            hintText: 'Search brushes…',
+            hintText: 'ابحث في الفرش…',
             prefixIcon: Icon(Icons.search),
             isDense: true,
           ),
@@ -688,19 +631,21 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
             children: _brushRows(),
           ),
         ),
-        const Divider(),
+        const Divider(color: KColors.line),
         TabBar(
           controller: _tabs,
           isScrollable: true,
-          labelColor: Colors.blue,
+          labelColor: KColors.gold,
+          unselectedLabelColor: KColors.inkSoft,
+          indicatorColor: KColors.gold,
           tabs: const [
-            Tab(text: 'Stroke'),
-            Tab(text: 'Head'),
-            Tab(text: 'Texture'),
-            Tab(text: 'Paint'),
-            Tab(text: 'Special'),
-            Tab(text: 'Dynamics'),
-            Tab(text: 'Jitter'),
+            Tab(text: 'الضربة'),
+            Tab(text: 'الرأس'),
+            Tab(text: 'الخامة'),
+            Tab(text: 'الدهان'),
+            Tab(text: 'خاص'),
+            Tab(text: 'ديناميكية'),
+            Tab(text: 'اهتزاز'),
           ],
         ),
         SizedBox(
@@ -708,17 +653,56 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
           child: TabBarView(
             controller: _tabs,
             children: [
-              // Stroke
+              // الضربة
               ListView(children: [
-                _SliderRow(label: 'Size', value: s.size, min: 1, max: 100, onChanged: (v) { s.size = v; st.touch(); }),
-                _SliderRow(label: 'Size max', value: s.sizeMaximum, min: 0.03, max: 1.5, onChanged: (v) { s.sizeMaximum = v; st.touch(); }),
-                _SliderRow(label: 'Opacity', value: s.opacity, min: 0, max: 1, onChanged: (v) { s.opacity = v; st.touch(); }, format: (v) => '${(v * 100).round()}%'),
-                _SliderRow(label: 'Lazy stroke', value: s.lazyStroke, min: 0, max: 0.61, onChanged: (v) { s.lazyStroke = v; st.touch(); }),
-                const Text('Blend mode'),
+                KSliderRow(
+                    label: 'الحجم',
+                    value: s.size,
+                    min: 1,
+                    max: 100,
+                    onChanged: (v) {
+                      s.size = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'أقصى حجم',
+                    value: s.sizeMaximum,
+                    min: 0.03,
+                    max: 1.5,
+                    onChanged: (v) {
+                      s.sizeMaximum = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'شفافية',
+                    value: s.opacity,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.opacity = v;
+                      st.touch();
+                    },
+                    format: (v) => '${(v * 100).round()}%'),
+                KSliderRow(
+                    label: 'تثبيت الضربة',
+                    value: s.lazyStroke,
+                    min: 0,
+                    max: 0.61,
+                    onChanged: (v) {
+                      s.lazyStroke = v;
+                      st.touch();
+                    }),
+                const Text('وضع المزج'),
                 DropdownButton<int>(
                   value: s.blendMode,
                   isExpanded: true,
-                  items: blendModes.asMap().entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                  dropdownColor: KColors.card,
+                  items: blendModes
+                      .asMap()
+                      .entries
+                      .map((e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)))
+                      .toList(),
                   onChanged: (v) {
                     if (v != null) {
                       s.blendMode = v;
@@ -726,74 +710,264 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
                     }
                   },
                 ),
-                const Text('Size profile: flat by default — tap a preset above for IP profile curves (Oval Lettering tapers mid-stroke).'),
+                const Text(
+                    'شكل الضربة افتراضياً مسطّح — اختر فرشة من الأعلى لتطبيق منحنى جاهز (مثلاً Oval Lettering يرفّع الضربة في المنتصف).',
+                    style: TextStyle(fontSize: 12, color: KColors.inkSoft)),
               ]),
-              // Head
+              // الرأس
               ListView(children: [
-                const Text('Head shape (procedural — our own drawing)'),
+                const Text('شكل الرأس (مرسوم برمجياً — تصميمنا الخاص)'),
                 Wrap(
                   spacing: 6,
-                  children: HeadShape.values.map((h) => ChoiceChip(
-                    label: Text(h.name),
-                    selected: s.headShape == h,
-                    onSelected: (_) {
-                      s.headShape = h;
+                  children: HeadShape.values
+                      .map((h) => ChoiceChip(
+                            label: Text(h.name),
+                            selected: s.headShape == h,
+                            onSelected: (_) {
+                              s.headShape = h;
+                              st.touch();
+                            },
+                          ))
+                      .toList(),
+                ),
+                KSliderRow(
+                    label: 'الزاوية °',
+                    value: s.angleDeg,
+                    min: -90,
+                    max: 180,
+                    onChanged: (v) {
+                      s.angleDeg = v;
                       st.touch();
                     },
-                  )).toList(),
-                ),
-                _SliderRow(label: 'Angle °', value: s.angleDeg, min: -90, max: 180, onChanged: (v) { s.angleDeg = v; st.touch(); }, format: (v) => v.toStringAsFixed(0)),
-                _SliderRow(label: 'Roundness', value: s.roundness, min: 0, max: 1, onChanged: (v) { s.roundness = v; st.touch(); }, format: (v) => '${(v * 100).round()}%'),
-                _SliderRow(label: 'Spacing', value: s.spacing, min: 0.01, max: 0.2, onChanged: (v) { s.spacing = v; st.touch(); }),
-                _SliderRow(label: 'Softness', value: s.softness, min: 0, max: 1, onChanged: (v) { s.softness = v; st.touch(); }),
+                    format: (v) => v.toStringAsFixed(0)),
+                KSliderRow(
+                    label: 'الاستدارة',
+                    value: s.roundness,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.roundness = v;
+                      st.touch();
+                    },
+                    format: (v) => '${(v * 100).round()}%'),
+                KSliderRow(
+                    label: 'التباعد',
+                    value: s.spacing,
+                    min: 0.01,
+                    max: 0.2,
+                    onChanged: (v) {
+                      s.spacing = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'النعومة',
+                    value: s.softness,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.softness = v;
+                      st.touch();
+                    }),
                 Row(children: [
-                  const Text('Follow stroke direction'),
-                  Switch(value: s.useTrajectory, onChanged: (v) { s.useTrajectory = v; st.touch(); }),
+                  const Text('يتبع اتجاه الضربة'),
+                  Switch(
+                      value: s.useTrajectory,
+                      onChanged: (v) {
+                        s.useTrajectory = v;
+                        st.touch();
+                      }),
                 ]),
               ]),
-              // Texture
+              // الخامة
               ListView(children: [
-                _SliderRow(label: 'Scale', value: s.textureScale, min: 0.1, max: 5, onChanged: (v) { s.textureScale = v; st.touch(); }),
-                _SliderRow(label: 'Stretch', value: s.textureStretch, min: 1, max: 20, onChanged: (v) { s.textureStretch = v; st.touch(); }),
-                _SliderRow(label: 'Angle °', value: s.textureAngleDeg, min: 0, max: 180, onChanged: (v) { s.textureAngleDeg = v; st.touch(); }, format: (v) => v.toStringAsFixed(0)),
-                _SliderRow(label: 'Softness', value: s.textureSoftness, min: 0, max: 1, onChanged: (v) { s.textureSoftness = v; st.touch(); }),
+                KSliderRow(
+                    label: 'المقياس',
+                    value: s.textureScale,
+                    min: 0.1,
+                    max: 5,
+                    onChanged: (v) {
+                      s.textureScale = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'التمدد',
+                    value: s.textureStretch,
+                    min: 1,
+                    max: 20,
+                    onChanged: (v) {
+                      s.textureStretch = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'الزاوية °',
+                    value: s.textureAngleDeg,
+                    min: 0,
+                    max: 180,
+                    onChanged: (v) {
+                      s.textureAngleDeg = v;
+                      st.touch();
+                    },
+                    format: (v) => v.toStringAsFixed(0)),
+                KSliderRow(
+                    label: 'النعومة',
+                    value: s.textureSoftness,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.textureSoftness = v;
+                      st.touch();
+                    }),
                 Row(children: [
-                  const Text('Invert'),
-                  Switch(value: s.textureInvert, onChanged: (v) { s.textureInvert = v; st.touch(); }),
+                  const Text('عكس'),
+                  Switch(
+                      value: s.textureInvert,
+                      onChanged: (v) {
+                        s.textureInvert = v;
+                        st.touch();
+                      }),
                 ]),
               ]),
-              // Paint
+              // الدهان
               ListView(children: [
-                _SliderRow(label: 'Mix-in', value: s.mixIn, min: 0, max: 1, onChanged: (v) { s.mixIn = v; st.touch(); }),
-                _SliderRow(label: 'Mix dilution', value: s.mixDilution, min: 0, max: 1, onChanged: (v) { s.mixDilution = v; st.touch(); }),
-                _SliderRow(label: 'Mix wet', value: s.mixWet, min: 0, max: 1, onChanged: (v) { s.mixWet = v; st.touch(); }),
-                _SliderRow(label: 'Smudge', value: s.smudge, min: 0, max: 1, onChanged: (v) { s.smudge = v; st.touch(); }),
+                KSliderRow(
+                    label: 'المزج',
+                    value: s.mixIn,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.mixIn = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'التخفيف',
+                    value: s.mixDilution,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.mixDilution = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'البلل',
+                    value: s.mixWet,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.mixWet = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'التلطيخ',
+                    value: s.smudge,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.smudge = v;
+                      st.touch();
+                    }),
               ]),
-              // Special
+              // خاص
               ListView(children: [
                 Row(children: [
-                  const Text('Watercolor'),
-                  Switch(value: s.watercolor, onChanged: (v) { s.watercolor = v; st.touch(); }),
+                  const Text('ألوان مائية'),
+                  Switch(
+                      value: s.watercolor,
+                      onChanged: (v) {
+                        s.watercolor = v;
+                        st.touch();
+                      }),
                 ]),
-                _SliderRow(label: 'Bleed', value: s.bleedRate, min: 0, max: 1, onChanged: (v) { s.bleedRate = v; st.touch(); }),
-                _SliderRow(label: 'Glaze', value: s.bleedGlaze, min: 0, max: 1, onChanged: (v) { s.bleedGlaze = v; st.touch(); }),
-                _SliderRow(label: 'Mix-in', value: s.bleedMix, min: 0, max: 1, onChanged: (v) { s.bleedMix = v; st.touch(); }),
-                _SliderRow(label: 'Dryout', value: s.bleedDryout, min: 0, max: 1, onChanged: (v) { s.bleedDryout = v; st.touch(); }),
-                const Text('Vector approximation: bleed softens the stroke edge (no raster simulation).'),
+                KSliderRow(
+                    label: 'النزف',
+                    value: s.bleedRate,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.bleedRate = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'التزجيج',
+                    value: s.bleedGlaze,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.bleedGlaze = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'المزج',
+                    value: s.bleedMix,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.bleedMix = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'الجفاف',
+                    value: s.bleedDryout,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.bleedDryout = v;
+                      st.touch();
+                    }),
+                const Text(
+                    'تقريب فيكتور: النزف يليّن حافة الضربة (بدون محاكاة نقطية).',
+                    style: TextStyle(fontSize: 12, color: KColors.inkSoft)),
               ]),
-              // Dynamics
+              // ديناميكية
               ListView(children: [
-                _dynRow('Pressure → size', s.pressureSize, (v) { s.pressureSize = v; st.touch(); }),
-                _dynRow('Pressure → flow', s.pressureFlow, (v) { s.pressureFlow = v; st.touch(); }),
-                _dynRow('Tilt → size', s.tiltSize, (v) { s.tiltSize = v; st.touch(); }),
-                _dynRow('Velocity → size', s.velocitySize, (v) { s.velocitySize = v; st.touch(); }),
-                const Text('Stylus pressure is read from the pointer when the device reports it.'),
+                _dynRow('الضغط ← الحجم', s.pressureSize, (v) {
+                  s.pressureSize = v;
+                  st.touch();
+                }),
+                _dynRow('الضغط ← التدفق', s.pressureFlow, (v) {
+                  s.pressureFlow = v;
+                  st.touch();
+                }),
+                _dynRow('الميل ← الحجم', s.tiltSize, (v) {
+                  s.tiltSize = v;
+                  st.touch();
+                }),
+                _dynRow('السرعة ← الحجم', s.velocitySize, (v) {
+                  s.velocitySize = v;
+                  st.touch();
+                }),
+                const Text(
+                    'ضغط القلم يُقرأ من المؤشر عندما يبلّغ عنه الجهاز.',
+                    style: TextStyle(fontSize: 12, color: KColors.inkSoft)),
               ]),
-              // Jitter
+              // اهتزاز
               ListView(children: [
-                _SliderRow(label: 'Angle jitter', value: s.jitterAngle, min: 0, max: 1, onChanged: (v) { s.jitterAngle = v; st.touch(); }),
-                _SliderRow(label: 'Scatter', value: s.jitterScatter, min: 0, max: 1, onChanged: (v) { s.jitterScatter = v; st.touch(); }),
-                _SliderRow(label: 'Size jitter', value: s.jitterSize, min: 0, max: 1, onChanged: (v) { s.jitterSize = v; st.touch(); }),
+                KSliderRow(
+                    label: 'اهتزاز الزاوية',
+                    value: s.jitterAngle,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.jitterAngle = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'التشتت',
+                    value: s.jitterScatter,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.jitterScatter = v;
+                      st.touch();
+                    }),
+                KSliderRow(
+                    label: 'اهتزاز الحجم',
+                    value: s.jitterSize,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) {
+                      s.jitterSize = v;
+                      st.touch();
+                    }),
               ]),
             ],
           ),
@@ -803,7 +977,10 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
   }
 
   Widget _dynRow(String label, bool value, ValueChanged<bool> onChanged) {
-    return Row(children: [Expanded(child: Text(label)), Switch(value: value, onChanged: onChanged)]);
+    return Row(children: [
+      Expanded(child: Text(label)),
+      Switch(value: value, onChanged: onChanged)
+    ]);
   }
 
   List<Widget> _brushRows() {
@@ -814,6 +991,7 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
       rows.add(ListTile(
         dense: true,
         selected: active,
+        selectedColor: KColors.gold,
         title: Text(name, style: const TextStyle(fontSize: 13)),
         subtitle: Text(sub, style: const TextStyle(fontSize: 11)),
         onTap: () {
@@ -825,7 +1003,10 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
 
     if (_category == 'Illustrator') {
       for (final b in illustratorBrushes) {
-        addRow(b.name, '${b.diameterPt}pt · ${b.roundnessMid.toStringAsFixed(0)}% · ${b.angleMid.toStringAsFixed(0)}°', () {
+        addRow(
+            b.name,
+            '${b.diameterPt}pt · ${b.roundnessMid.toStringAsFixed(0)}% · ${b.angleMid.toStringAsFixed(0)}°',
+            () {
           st.brushSettings = BrushSettings.fromCalligraphy(b);
           st.activeBrushName = b.name;
           st.tool = Tool.brush;
@@ -839,7 +1020,9 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
             size: p.size,
             angleDeg: p.angleDeg,
             headShape: p.headShape,
-            roundness: p.headShape == HeadShape.round ? 1 : (p.headShape == HeadShape.flatOval ? 0.05 : 0.2),
+            roundness: p.headShape == HeadShape.round
+                ? 1
+                : (p.headShape == HeadShape.flatOval ? 0.05 : 0.2),
             lazyStroke: p.lazyStroke,
             useTrajectory: p.useTrajectory,
           );
@@ -850,14 +1033,16 @@ class _BrushPanelState extends State<BrushPanel> with SingleTickerProviderStateM
       }
     } else {
       for (final name in ipAllBrushNames) {
-        addRow(name, 'Infinite Painter preset', () {
+        addRow(name, 'فرشة Infinite Painter', () {
           st.activeBrushName = name;
           st.tool = Tool.brush;
           st.touch();
         });
       }
     }
-    if (rows.isEmpty) rows.add(const ListTile(title: Text('No brushes match.')));
+    if (rows.isEmpty) {
+      rows.add(const ListTile(title: Text('لا توجد فرش مطابقة.')));
+    }
     return rows;
   }
 }
@@ -902,12 +1087,15 @@ class _TextPanelState extends State<TextPanel> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Font', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('الخط', style: TextStyle(fontWeight: FontWeight.bold)),
             DropdownButton<String>(
               value: _families.contains(family) ? family : _families.first,
               isExpanded: true,
+              dropdownColor: KColors.card,
               items: _families
-                  .map((f) => DropdownMenuItem(value: f, child: Text(f, style: TextStyle(fontFamily: f))))
+                  .map((f) => DropdownMenuItem(
+                      value: f,
+                      child: Text(f, style: TextStyle(fontFamily: f))))
                   .toList(),
               onChanged: (v) {
                 if (v == null) return;
@@ -919,8 +1107,8 @@ class _TextPanelState extends State<TextPanel> {
                 st.touch();
               },
             ),
-            _SliderRow(
-              label: 'Size',
+            KSliderRow(
+              label: 'الحجم',
               value: size,
               min: 8,
               max: 200,
@@ -937,7 +1125,7 @@ class _TextPanelState extends State<TextPanel> {
             Row(
               children: [
                 ChoiceChip(
-                  label: const Text('Bold'),
+                  label: const Text('عريض'),
                   selected: isText && o.bold,
                   onSelected: (_) {
                     if (isText) {
@@ -948,7 +1136,7 @@ class _TextPanelState extends State<TextPanel> {
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('Italic'),
+                  label: const Text('مائل'),
                   selected: isText && o.italic,
                   onSelected: (_) {
                     if (isText) {
@@ -959,7 +1147,7 @@ class _TextPanelState extends State<TextPanel> {
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
-                  label: const Text('On path'),
+                  label: const Text('على مسار'),
                   selected: isText && o.textOnPath,
                   onSelected: (_) {
                     if (isText) {
@@ -971,8 +1159,8 @@ class _TextPanelState extends State<TextPanel> {
               ],
             ),
             if (isText && o.textOnPath)
-              _SliderRow(
-                label: 'Arc °',
+              KSliderRow(
+                label: 'قوس °',
                 value: o.pathArcDeg,
                 min: 30,
                 max: 360,
@@ -982,15 +1170,21 @@ class _TextPanelState extends State<TextPanel> {
                 },
                 format: (v) => v.toStringAsFixed(0),
               ),
-            _section('OpenType', [
+            KSection('OpenType', [
               Wrap(
                 spacing: 6,
+                runSpacing: 6,
                 children: ['liga', 'calt', 'salt', 'ss01', 'kern', 'smcp', 'frac']
                     .map((f) => FilterChip(
                           label: Text(f),
-                          selected: (isText ? o.openTypeFeatures : st.openTypeFeatures).contains(f),
+                          selected: (isText
+                                  ? o.openTypeFeatures
+                                  : st.openTypeFeatures)
+                              .contains(f),
                           onSelected: (sel) {
-                            final list = isText ? o.openTypeFeatures : st.openTypeFeatures;
+                            final list = isText
+                                ? o.openTypeFeatures
+                                : st.openTypeFeatures;
                             if (sel) {
                               list.add(f);
                             } else {
@@ -1002,9 +1196,9 @@ class _TextPanelState extends State<TextPanel> {
                     .toList(),
               ),
             ]),
-            _section('Madd (kashida) — MaddTool', [
-              _SliderRow(
-                label: 'Madd level',
+            KSection('المَدّ (كشيدة) — أداة المد', [
+              KSliderRow(
+                label: 'مستوى المد',
                 value: isText ? o.kashidaLevel : st.kashidaLevel,
                 min: 0,
                 max: 1,
@@ -1023,14 +1217,13 @@ class _TextPanelState extends State<TextPanel> {
                   ElevatedButton.icon(
                     onPressed: isText
                         ? () {
-                            // Auto madd: insert kashidas at best positions.
                             final shaped = _applyMaddToText(o);
                             o.text = shaped;
                             st.commit();
                           }
                         : null,
                     icon: const Icon(Icons.auto_fix_high, size: 18),
-                    label: const Text('Auto madd'),
+                    label: const Text('مد تلقائي'),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
@@ -1042,42 +1235,51 @@ class _TextPanelState extends State<TextPanel> {
                           }
                         : null,
                     icon: const Icon(Icons.clear, size: 18),
-                    label: const Text('Clear'),
+                    label: const Text('مسح'),
                   ),
                 ],
               ),
-              const Text('Tap a word to madd it by hand in the next version; auto madd picks the best kashida spots now.'),
+              const Text(
+                'المد اليدوي لكلمة معينة قريباً؛ المد التلقائي يختار أفضل مواضع الكشيدة الآن.',
+                style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+              ),
             ]),
-            _section('Convert', [
+            KSection('تحويل', [
               Row(
                 children: [
                   ElevatedButton.icon(
-                    onPressed: isText ? () => _convertToOutlines(context, o) : null,
+                    onPressed:
+                        isText ? () => _convertToOutlines(context, o) : null,
                     icon: const Icon(Icons.shape_line, size: 18),
-                    label: const Text('Text → outlines'),
+                    label: const Text('نص ← خطوط'),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: isText ? () => _separateLetters(o) : null,
                     icon: const Icon(Icons.spellcheck, size: 18),
-                    label: const Text('Separate letters'),
+                    label: const Text('فصل الحروف'),
                   ),
                 ],
               ),
-              const Text('Outlines are true vector glyph paths from the font file (Arabic shaped first). Separate letters splits the text into one movable object per letter.'),
+              const Text(
+                'الخطوط مسارات فيكتور حقيقية من ملف الخط (العربي يُشكَّل أولاً). فصل الحروف يحوّل النص لعنصر مستقل لكل حرف.',
+                style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+              ),
             ]),
-            _section('Imported fonts (rename — most important)', [
+            KSection('الخطوط المستوردة (إعادة التسمية — أهم حاجة)', [
               ...widget.registry.imported.map((f) => ListTile(
                     dense: true,
                     title: Text(f.displayName),
-                    subtitle: Text(f.fileName, style: const TextStyle(fontSize: 11)),
+                    subtitle: Text(f.fileName,
+                        style: const TextStyle(fontSize: 11)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
                           icon: const Icon(Icons.edit, size: 18),
                           onPressed: () async {
-                            final name = await _askText(context, 'Rename font', f.displayName);
+                            final name = await _askText(
+                                context, 'إعادة تسمية الخط', f.displayName);
                             if (name != null && name.isNotEmpty) {
                               await widget.registry.rename(f, name);
                               widget.onFontsChanged();
@@ -1097,7 +1299,10 @@ class _TextPanelState extends State<TextPanel> {
                     ),
                   )),
               if (widget.registry.imported.isEmpty)
-                const Text('No imported fonts yet — use Import in the header (TTF/OTF from WhatsApp / Telegram / Files).'),
+                const Text(
+                  'لا توجد خطوط مستوردة بعد — استخدم «استيراد» في الهيدر (TTF/OTF من واتساب / تيليجرام / الملفات).',
+                  style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+                ),
             ]),
           ],
         );
@@ -1148,7 +1353,7 @@ class _TextPanelState extends State<TextPanel> {
     var x = o.x;
     for (final ch in letters) {
       final letter = VecObject(
-        name: 'Letter $ch',
+        name: 'حرف $ch',
         kind: VecKind.text,
         x: x,
         y: o.y,
@@ -1168,7 +1373,8 @@ class _TextPanelState extends State<TextPanel> {
     st.touch();
   }
 
-  Future<String?> _askText(BuildContext context, String title, String initial) {
+  Future<String?> _askText(
+      BuildContext context, String title, String initial) {
     final ctrl = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -1176,8 +1382,12 @@ class _TextPanelState extends State<TextPanel> {
         title: Text(title),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('OK')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+              child: const Text('تم')),
         ],
       ),
     );
@@ -1208,7 +1418,7 @@ class _TracePanelState extends State<TracePanel> {
   double _fidelity = 0.8;
   List<int>? _imageBytes;
   bool _busy = false;
-  String _status = 'Pick an image first.';
+  String _status = 'اختر صورة أولاً.';
 
   @override
   Widget build(BuildContext context) {
@@ -1218,21 +1428,42 @@ class _TracePanelState extends State<TracePanel> {
         ElevatedButton.icon(
           onPressed: _pickImage,
           icon: const Icon(Icons.image),
-          label: const Text('Pick image…'),
+          label: const Text('اختر صورة…'),
         ),
         const SizedBox(height: 8),
-        _SliderRow(label: 'Threshold', value: _threshold, min: 0.05, max: 0.95, onChanged: (v) => setState(() => _threshold = v), format: (v) => v.toStringAsFixed(2)),
-        _SliderRow(label: 'Colours', value: _colors.toDouble(), min: 1, max: 16, onChanged: (v) => setState(() => _colors = v.round()), format: (v) => v.toStringAsFixed(0)),
-        _SliderRow(label: 'Detail', value: _fidelity, min: 0.1, max: 1, onChanged: (v) => setState(() => _fidelity = v), format: (v) => '${(v * 100).round()}%'),
+        KSliderRow(
+            label: 'العتبة',
+            value: _threshold,
+            min: 0.05,
+            max: 0.95,
+            onChanged: (v) => setState(() => _threshold = v),
+            format: (v) => v.toStringAsFixed(2)),
+        KSliderRow(
+            label: 'الألوان',
+            value: _colors.toDouble(),
+            min: 1,
+            max: 16,
+            onChanged: (v) => setState(() => _colors = v.round()),
+            format: (v) => v.toStringAsFixed(0)),
+        KSliderRow(
+            label: 'التفاصيل',
+            value: _fidelity,
+            min: 0.1,
+            max: 1,
+            onChanged: (v) => setState(() => _fidelity = v),
+            format: (v) => '${(v * 100).round()}%'),
         const SizedBox(height: 8),
         ElevatedButton.icon(
           onPressed: (_imageBytes == null || _busy) ? null : _runTrace,
           icon: const Icon(Icons.auto_fix_high),
-          label: Text(_busy ? 'Tracing…' : 'Trace image'),
+          label: Text(_busy ? 'جارٍ التتبع…' : 'تتبّع الصورة'),
         ),
         const SizedBox(height: 8),
         Text(_status),
-        const Text('Presets: High fidelity / Low fidelity / 3 colours / 6 colours / 16 colours / Grayscale / Black & white / Line art / Logo / Silhouette — set Threshold, Colours and Detail to match.'),
+        const Text(
+          'إعدادات جاهزة: دقة عالية / دقة منخفضة / 3 ألوان / 6 ألوان / 16 لوناً / تدرج رمادي / أبيض وأسود / رسم خطي / شعار / صورة ظلية — اضبط العتبة والألوان والتفاصيل للوصول إليها.',
+          style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+        ),
       ],
     );
   }
@@ -1242,7 +1473,7 @@ class _TracePanelState extends State<TracePanel> {
     if (bytes != null) {
       setState(() {
         _imageBytes = bytes;
-        _status = 'Image loaded (${bytes.length} bytes). Ready to trace.';
+        _status = 'تم تحميل الصورة (${bytes.length} بايت). جاهز للتتبع.';
       });
     }
   }
@@ -1251,7 +1482,7 @@ class _TracePanelState extends State<TracePanel> {
     if (_imageBytes == null) return;
     setState(() {
       _busy = true;
-      _status = 'Tracing…';
+      _status = 'جارٍ التتبع…';
     });
     try {
       final objects = await widget.onTrace(
@@ -1263,11 +1494,291 @@ class _TracePanelState extends State<TracePanel> {
       for (final o in objects) {
         widget.st.addObject(o, select: false);
       }
-      setState(() => _status = 'Done: ${objects.length} path object(s) added.');
+      setState(() => _status = 'تم: أُضيف ${objects.length} مساراً.');
     } catch (e) {
-      setState(() => _status = 'Trace failed: $e');
+      setState(() => _status = 'فشل التتبع: $e');
     } finally {
       setState(() => _busy = false);
     }
+  }
+}
+
+// ------------------------------------------------------------------ shapes
+
+/// Shape grid like the prototype's «أضافة شكل» sheet: pick a shape,
+/// then drag on the artboard to draw it.
+class ShapesPanel extends StatelessWidget {
+  final EditorState st;
+  const ShapesPanel(this.st, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (Icons.crop_square, 'مستطيل', Tool.shapeRect),
+      (Icons.circle_outlined, 'بيضاوي', Tool.shapeEllipse),
+      (Icons.star_border, 'نجمة', Tool.shapeStar),
+      (Icons.hexagon_outlined, 'مضلّع', Tool.shapePolygon),
+      (Icons.horizontal_rule, 'خط', Tool.shapeLine),
+      (Icons.arrow_right_alt, 'سهم', Tool.shapeArrow),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: items
+              .map((it) => OutlinedButton(
+                    onPressed: () {
+                      st.tool = it.$3;
+                      st.touch();
+                      Navigator.of(context).pop();
+                    },
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(it.$1, size: 28),
+                        const SizedBox(height: 6),
+                        Text(it.$2, style: const TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'يُضاف الشكل بالتعبئة الحالية؛ اسحب على لوحة الرسم لرسمه، ثم حرّكه وغيّر ألوانه وحدوده من شريط السياق.',
+          style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+        ),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------------ pathfinder
+
+/// Boolean operations on the two selected shapes/paths.
+class PathfinderPanel extends StatelessWidget {
+  final EditorState st;
+  final void Function(ui.PathOperation op, String name) onRun;
+
+  const PathfinderPanel(this.st, {required this.onRun, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = st.selectedObjects;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          sel.length == 2
+              ? 'المحدد: ${sel[0].name} + ${sel[1].name}'
+              : 'حدد شكلين أو مسارين لتطبيق العملية.',
+          style: const TextStyle(fontSize: 13),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _pfBtn('اتحاد', Icons.add_circle_outline, ui.PathOperation.union),
+            _pfBtn('طرح', Icons.remove_circle_outline,
+                ui.PathOperation.difference),
+            _pfBtn('تقاطع', Icons.circle_outlined, ui.PathOperation.intersect),
+            _pfBtn('استثناء', Icons.blur_circular, ui.PathOperation.xor),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'النتيجة مسار فيكتور جديد يحل محل الشكلين المحددين.',
+          style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+        ),
+      ],
+    );
+  }
+
+  Widget _pfBtn(String label, IconData icon, ui.PathOperation op) {
+    return ElevatedButton.icon(
+      onPressed: () => onRun(op, label),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ PixelLab tools
+
+/// «أدوات PL» — the PixelLab toolset from the prototype, grouped into
+/// what already works (opens the real panel) and what is still
+/// «قريباً» (shown honestly, never faked).
+class PlPanel extends StatelessWidget {
+  final EditorState st;
+  final FontRegistry registry;
+  final VoidCallback onFontsChanged;
+  final Future<void> Function(VecObject obj)? onConvertToOutlines;
+  final Future<List<VecObject>> Function(
+    List<int> bytes, {
+    double threshold,
+    int colorCount,
+    double fidelity,
+  }) onTrace;
+  final Future<List<int>?> Function() onPickImage;
+  final VoidCallback onExport;
+  final OpenPanel onOpen;
+
+  const PlPanel({
+    required this.st,
+    required this.registry,
+    required this.onFontsChanged,
+    required this.onTrace,
+    required this.onPickImage,
+    required this.onExport,
+    required this.onOpen,
+    this.onConvertToOutlines,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KSection('متوفرة الآن', [
+          _go(
+            context,
+            Icons.text_fields,
+            'الخطوط وإعادة التسمية',
+            'مكتبة الخطوط العربية + خطوطي، وإعادة التسمية أهم حاجة',
+            () => onOpen('النصوص والخطوط',
+                TextPanel(st, registry, onFontsChanged,
+                    onConvertToOutlines: onConvertToOutlines)),
+          ),
+          _go(
+            context,
+            Icons.auto_fix_high,
+            'OpenType والمَدّ',
+            'liga / calt / salt / ss01، ومد تلقائي بالكشيدة مع تشكيل',
+            () => onOpen('النصوص والخطوط',
+                TextPanel(st, registry, onFontsChanged,
+                    onConvertToOutlines: onConvertToOutlines)),
+          ),
+          _go(
+            context,
+            Icons.spellcheck,
+            'فصل الحروف وتحويل النص لخطوط',
+            'كل حرف عنصر مستقل، ومسارات فيكتور حقيقية من ملف الخط',
+            () => onOpen('النصوص والخطوط',
+                TextPanel(st, registry, onFontsChanged,
+                    onConvertToOutlines: onConvertToOutlines)),
+          ),
+          _go(
+            context,
+            Icons.palette,
+            'التدرج والألوان والمزج',
+            'تعبئة متدرجة، حدود، شفافية، 33 وضع مزج',
+            () => onOpen('المظهر', AppearancePanel(st)),
+          ),
+          _go(
+            context,
+            Icons.image,
+            'تتبّع الصورة',
+            'حوّل أي صورة لمسارات فيكتور',
+            () => onOpen(
+                'تتبّع الصورة', TracePanel(st, onTrace, onPickImage)),
+          ),
+          _go(
+            context,
+            Icons.align_horizontal_center,
+            'المحاذاة والتوزيع',
+            'محاذاة المحدد ولوحة الرسم، وتوزيع وقلب',
+            () => onOpen('المحاذاة والتوزيع', AlignPanel(st)),
+          ),
+          _go(
+            context,
+            Icons.layers,
+            'الطبقات',
+            'طبقات بإظهار/قفل وإعادة ترتيب',
+            () => onOpen('الطبقات', LayersPanel(st)),
+          ),
+          _go(
+            context,
+            Icons.share,
+            'التصدير',
+            'SVG وPDF وPNG وملف المشروع JSON',
+            onExport,
+          ),
+        ]),
+        KSection('قريباً', [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              _SoonItem('أنماط نص جاهزة'),
+              _SoonItem('Bevel & Emboss'),
+              _SoonItem('ظل متقدم وتمويه'),
+              _SoonItem('زخارف عربية وإسلامية'),
+              _SoonItem('تكرار على مسار'),
+              _SoonItem('مساطر بالسنتيمتر'),
+              _SoonItem('خطوط إرشاد يدوية'),
+              _SoonItem('باركود Code 39'),
+              _SoonItem('استيراد صور جماعي'),
+              _SoonItem('تخصيص الواجهة'),
+              _SoonItem('مساحات عمل محفوظة'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'هذه الأدوات موجودة في نموذج الويب فقط حتى الآن؛ ستُبنى في التطبيق الحقيقي واحدة واحدة.',
+            style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+          ),
+        ]),
+      ],
+    );
+  }
+
+  Widget _go(BuildContext context, IconData icon, String title, String sub,
+      VoidCallback open) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: KColors.gold, size: 22),
+      title: Text(title, style: const TextStyle(fontSize: 14)),
+      subtitle: Text(sub, style: const TextStyle(fontSize: 11)),
+      trailing: const Icon(Icons.chevron_left, color: KColors.inkSoft),
+      onTap: () async {
+        Navigator.of(context).pop();
+        // Let the sheet close before opening the next one.
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        open();
+      },
+    );
+  }
+}
+
+class _SoonItem extends StatelessWidget {
+  final String label;
+  const _SoonItem(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: KColors.card2,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: KColors.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12)),
+          const SizedBox(width: 6),
+          const SoonBadge(),
+        ],
+      ),
+    );
   }
 }
