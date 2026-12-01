@@ -17,14 +17,17 @@ import '../services/svg_io.dart';
 import '../services/text_outlines.dart';
 import 'canvas_view.dart';
 import 'editor_state.dart';
+import 'khattat_theme.dart';
 import 'panels.dart';
 
-/// Main editor screen.
+/// «خطاط» — the main editor screen, rebuilt to mirror the polished
+/// Arabic web prototype (layout, colors, labels).
 ///
-/// Header (like the web prototype): File / Edit / View tabs + Undo /
-/// Redo / Save / Import — nothing else. Tools on the side rail. Panels
-/// (layers, align, transform, appearance, brushes, text, trace, export)
-/// open as bottom sheets.
+/// Header (dark graphite): ملف / تحرير / عرض tabs + تراجع / إعادة /
+/// حفظ / استيراد — nothing else. Tools on a floating side rail.
+/// A context bar under the canvas, and a dark bottom bar that opens
+/// the panels (طبقات، محاذاة، تحويل، مظهر، فرش، نص، تتبّع، تصدير)
+/// as bottom sheets. All labels Arabic, RTL.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key});
 
@@ -40,7 +43,7 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void initState() {
     super.initState();
-    st = EditorState(VecDocument(name: 'Untitled'));
+    st = EditorState(VecDocument(name: 'بدون عنوان'));
     _fonts.loadAllIntoEngine();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final size = MediaQuery.of(context).size;
@@ -53,13 +56,13 @@ class _EditorScreenState extends State<EditorScreen> {
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
+        backgroundColor: KColors.canvasBg,
         appBar: _buildHeader(),
         body: AnimatedBuilder(
           animation: st,
-          builder: (context, _) => Row(
+          builder: (context, _) => Stack(
             children: [
-              _buildToolRail(),
-              Expanded(
+              Positioned.fill(
                 child: RepaintBoundary(
                   key: _canvasKey,
                   child: CanvasView(
@@ -69,19 +72,29 @@ class _EditorScreenState extends State<EditorScreen> {
                   ),
                 ),
               ),
+              Positioned(
+                top: 12,
+                right: 10,
+                child: _buildRail(),
+              ),
+              Positioned(
+                left: 10,
+                bottom: 12,
+                child: _buildZoomCtl(),
+              ),
             ],
           ),
         ),
-        bottomNavigationBar: _buildBottomBar(),
+        bottomNavigationBar: _buildBottomArea(),
       ),
     );
   }
 
   // ---------------------------------------------------------------- header
 
-  /// Header: File / Edit / View tabs + Undo / Redo / Save / Import —
-  /// nothing else (as Mohamed asked). Horizontally scrollable so it can
-  /// never overflow on a narrow phone.
+  /// Header: ملف / تحرير / عرض tabs + تراجع / إعادة / حفظ / استيراد —
+  /// nothing else (as the prototype). Horizontally scrollable so it
+  /// can never overflow on a narrow phone.
   PreferredSizeWidget _buildHeader() {
     return PreferredSize(
       preferredSize: const Size.fromHeight(56),
@@ -89,87 +102,56 @@ class _EditorScreenState extends State<EditorScreen> {
         bottom: false,
         child: Container(
           height: 56,
-          color: Theme.of(context).appBarTheme.backgroundColor ??
-              Theme.of(context).colorScheme.surface,
+          decoration: const BoxDecoration(
+            color: KColors.header,
+            border: Border(bottom: BorderSide(color: KColors.line)),
+          ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
+                _headerTab('ملف', _openFileSheet),
+                _headerTab('تحرير', _openEditSheet),
+                _headerTab('عرض', _openViewSheet),
+                const SizedBox(width: 6),
                 AnimatedBuilder(
                   animation: st,
-                  builder: (context, _) => Text(
-                    st.doc.name,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
+                  builder: (context, _) => ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: Text(
+                      st.doc.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: KColors.ink,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.folder),
-                  tooltip: 'File',
-                  onSelected: _onFileMenu,
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'new', child: Text('New')),
-                    PopupMenuItem(value: 'open', child: Text('Open project…')),
-                    PopupMenuItem(value: 'save', child: Text('Save')),
-                    PopupMenuItem(value: 'import', child: Text('Import…')),
-                    PopupMenuItem(value: 'export', child: Text('Export…')),
-                    PopupMenuItem(value: 'about', child: Text('About Vector')),
-                  ],
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.edit),
-                  tooltip: 'Edit',
-                  onSelected: _onEditMenu,
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'undo', child: Text('Undo')),
-                    PopupMenuItem(value: 'redo', child: Text('Redo')),
-                    PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                    PopupMenuItem(value: 'selectAll', child: Text('Select all')),
-                    PopupMenuItem(
-                        value: 'outlines',
-                        child: Text('Convert text to outlines')),
-                    PopupMenuItem(value: 'union', child: Text('Pathfinder: Union')),
-                    PopupMenuItem(
-                        value: 'subtract', child: Text('Pathfinder: Subtract')),
-                    PopupMenuItem(
-                        value: 'intersect', child: Text('Pathfinder: Intersect')),
-                    PopupMenuItem(
-                        value: 'exclude', child: Text('Pathfinder: Exclude')),
-                  ],
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.visibility),
-                  tooltip: 'View',
-                  onSelected: _onViewMenu,
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'fit', child: Text('Zoom to fit')),
-                    PopupMenuItem(value: 'in', child: Text('Zoom in')),
-                    PopupMenuItem(value: 'out', child: Text('Zoom out')),
-                    PopupMenuItem(value: '100', child: Text('Zoom 100%')),
-                  ],
                 ),
                 const SizedBox(width: 8),
                 IconButton(
                   icon: const Icon(Icons.undo),
-                  tooltip: 'Undo',
+                  color: KColors.ink,
+                  tooltip: 'تراجع',
                   onPressed: st.canUndo ? st.undo : null,
                 ),
                 IconButton(
                   icon: const Icon(Icons.redo),
-                  tooltip: 'Redo',
+                  color: KColors.ink,
+                  tooltip: 'إعادة',
                   onPressed: st.canRedo ? st.redo : null,
                 ),
                 IconButton(
                   icon: const Icon(Icons.save),
-                  tooltip: 'Save',
+                  color: KColors.ink,
+                  tooltip: 'حفظ المشروع',
                   onPressed: _saveProject,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.file_upload),
-                  tooltip: 'Import',
+                  icon: const Icon(Icons.file_upload, color: KColors.gold),
+                  tooltip: 'استيراد',
                   onPressed: _importFile,
                 ),
               ],
@@ -180,73 +162,223 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  Widget _headerTab(String label, VoidCallback onTap) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: KColors.ink,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      child: Text(label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+    );
+  }
+
   // ---------------------------------------------------------------- rail
 
-  Widget _buildToolRail() {
-    return AnimatedBuilder(
-      animation: st,
-      builder: (context, _) => Container(
-        width: 56,
-        color: Colors.grey.shade100,
-        child: ListView(
-          children: [
-            _railBtn(Icons.near_me, 'Select', Tool.select),
-            _railBtn(Icons.timeline, 'Pen', Tool.pen),
-            _railBtn(Icons.brush, 'Brush', Tool.brush),
-            _railBtn(Icons.text_fields, 'Text', Tool.text),
-            _railBtn(Icons.crop_square, 'Rect', Tool.shapeRect),
-            _railBtn(Icons.circle_outlined, 'Ellipse', Tool.shapeEllipse),
-            _railBtn(Icons.star_border, 'Star', Tool.shapeStar),
-            _railBtn(Icons.hexagon_outlined, 'Polygon', Tool.shapePolygon),
-            _railBtn(Icons.horizontal_rule, 'Line', Tool.shapeLine),
-            _railBtn(Icons.arrow_right_alt, 'Arrow', Tool.shapeArrow),
-            _railBtn(Icons.colorize, 'Eyedropper', Tool.eyedropper),
-            _railBtn(Icons.auto_fix_normal, 'Eraser', Tool.eraser),
-          ],
-        ),
+  /// Floating tool rail like the prototype: dark pill, icon + tiny
+  /// Arabic label, gold active state.
+  Widget _buildRail() {
+    return Container(
+      width: 56,
+      decoration: BoxDecoration(
+        color: KColors.railBg,
+        border: Border.all(color: KColors.line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _railTool(Icons.near_me, 'تحديد', Tool.select),
+          _railTool(Icons.timeline, 'بن تول', Tool.pen),
+          _railTool(Icons.brush, 'فرشة', Tool.brush),
+          _railSheet(Icons.crop_square, 'أشكال',
+              () => _openPanel('إضافة شكل', ShapesPanel(st))),
+          _railSheet(Icons.text_fields, 'نص', () => _openTextPanel()),
+          _railSheet(Icons.align_horizontal_center, 'محاذاة',
+              () => _openPanel('المحاذاة والتوزيع', AlignPanel(st))),
+          const _RailSep(),
+          _railSheet(Icons.draw, 'خط عربي',
+              () => _openPanel('الفرش — محرر بنظام Infinite Painter', BrushPanel(st))),
+          _railSheet(Icons.image, 'تتبّع صورة',
+              () => _openPanel('تتبّع الصورة (Image Trace)', TracePanel(st, _traceImage, _pickImageBytes))),
+          _railTool(Icons.auto_fix_normal, 'ممحاة', Tool.eraser),
+          const _RailSep(),
+          _railSheet(Icons.grid_view, 'أدوات PL', () => _openPlPanel()),
+        ],
       ),
     );
   }
 
-  Widget _railBtn(IconData icon, String label, Tool tool) {
+  Widget _railTool(IconData icon, String label, Tool tool) {
     final active = st.tool == tool;
-    return IconButton(
-      icon: Icon(icon, color: active ? Colors.blue : Colors.black87),
-      tooltip: label,
-      onPressed: () {
+    return _railItem(
+      icon,
+      label,
+      active,
+      () {
         st.tool = tool;
         st.touch();
       },
     );
   }
 
-  // ---------------------------------------------------------------- bottom bar
+  Widget _railSheet(IconData icon, String label, VoidCallback open) {
+    return _railItem(icon, label, false, open);
+  }
 
-  Widget _buildBottomBar() {
+  Widget _railItem(
+      IconData icon, String label, bool active, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: active ? KColors.gold : Colors.transparent,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 46,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon,
+                    size: 20,
+                    color: active ? KColors.onGold : KColors.ink),
+                const SizedBox(height: 1),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    height: 1,
+                    color: active ? KColors.onGold : KColors.inkSoft,
+                    fontWeight:
+                        active ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- zoom
+
+  /// Floating zoom pill like the prototype's zoomctl.
+  Widget _buildZoomCtl() {
+    return Container(
+      decoration: BoxDecoration(
+        color: KColors.railBg,
+        border: Border.all(color: KColors.line),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _zoomBtn(Icons.remove, 'تصغير', _zoomOut),
+          GestureDetector(
+            onTap: () {
+              st.scale = 1;
+              st.touch();
+            },
+            child: SizedBox(
+              width: 52,
+              child: Text(
+                '${(st.scale * 100).round()}%',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: KColors.inkSoft),
+              ),
+            ),
+          ),
+          _zoomBtn(Icons.add, 'تكبير', _zoomIn),
+          const SizedBox(width: 2),
+          TextButton(
+            onPressed: () {
+              final size = MediaQuery.of(context).size;
+              st.zoomToFit(Size(size.width, size.height - 200));
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: KColors.ink,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('ملاءمة', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _zoomBtn(IconData icon, String tip, VoidCallback onTap) {
+    return SizedBox(
+      width: 34,
+      height: 34,
+      child: IconButton(
+        icon: Icon(icon, size: 18),
+        color: KColors.ink,
+        tooltip: tip,
+        padding: EdgeInsets.zero,
+        onPressed: onTap,
+      ),
+    );
+  }
+
+  void _zoomIn() {
+    st.scale = (st.scale * 1.25).clamp(0.05, 30);
+    st.touch();
+  }
+
+  void _zoomOut() {
+    st.scale = (st.scale / 1.25).clamp(0.05, 30);
+    st.touch();
+  }
+
+  // ---------------------------------------------------------------- bottom area
+
+  /// Context bar (like the prototype's contextbar) + the dark panel bar.
+  Widget _buildBottomArea() {
     return AnimatedBuilder(
       animation: st,
-      builder: (context, _) => BottomAppBar(
-        height: 64,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _barBtn(Icons.layers, 'Layers', () => showPanel(context, 'Layers', LayersPanel(st))),
-            _barBtn(Icons.align_horizontal_center, 'Align', () => showPanel(context, 'Align & Distribute', AlignPanel(st))),
-            _barBtn(Icons.transform, 'Transform', () => showPanel(context, 'Transform', TransformPanel(st))),
-            _barBtn(Icons.palette, 'Appearance', () => showPanel(context, 'Appearance', AppearancePanel(st))),
-            _barBtn(Icons.brush, 'Brushes', () => showPanel(context, 'Brushes', BrushPanel(st))),
-            _barBtn(Icons.text_fields, 'Text', () => showPanel(
-                  context,
-                  'Text & Fonts',
-                  TextPanel(st, _fonts, () => setState(() {}), onConvertToOutlines: _convertToOutlines),
-                )),
-            _barBtn(Icons.auto_fix_high, 'Trace', () => showPanel(
-                  context,
-                  'Image Trace',
-                  TracePanel(st, _traceImage, _pickImageBytes),
-                )),
-            _barBtn(Icons.share, 'Export', () => _showExportSheet(context)),
-          ],
+      builder: (context, _) => Container(
+        color: KColors.header,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildContextBar(),
+              Container(height: 1, color: KColors.line),
+              SizedBox(
+                height: 64,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _barBtn(Icons.layers, 'طبقات',
+                        () => _openPanel('الطبقات', LayersPanel(st))),
+                    _barBtn(Icons.align_horizontal_center, 'محاذاة',
+                        () => _openPanel('المحاذاة والتوزيع', AlignPanel(st))),
+                    _barBtn(Icons.transform, 'تحويل',
+                        () => _openPanel('التحويل (Transform)', TransformPanel(st))),
+                    _barBtn(Icons.palette, 'مظهر',
+                        () => _openPanel('المظهر — تعبئة وحدود وتدرج', AppearancePanel(st))),
+                    _barBtn(Icons.brush, 'فرش',
+                        () => _openPanel('الفرش — محرر بنظام Infinite Painter', BrushPanel(st))),
+                    _barBtn(Icons.text_fields, 'نص', _openTextPanel),
+                    _barBtn(Icons.auto_fix_high, 'تتبّع', () => _openPanel(
+                        'تتبّع الصورة (Image Trace)',
+                        TracePanel(st, _traceImage, _pickImageBytes))),
+                    _barBtn(Icons.share, 'تصدير', () => _showExportSheet(context)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -255,113 +387,419 @@ class _EditorScreenState extends State<EditorScreen> {
   Widget _barBtn(IconData icon, String label, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
-      child: Column(
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: KColors.ink),
+            const SizedBox(height: 2),
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 10, color: KColors.inkSoft)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Context bar: quick actions for the selection, like the prototype.
+  Widget _buildContextBar() {
+    final o = st.singleSelection;
+    final sel = st.selectedObjects;
+    if (o != null) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          children: [
+            _ctxChip('تعبئة', o.fill.color,
+                () => _openPanel('المظهر — تعبئة وحدود وتدرج', AppearancePanel(st))),
+            const SizedBox(width: 6),
+            _ctxChip('حدود', o.stroke.color,
+                () => _openPanel('المظهر — تعبئة وحدود وتدرج', AppearancePanel(st))),
+            const SizedBox(width: 8),
+            _ctxIcon(Icons.vertical_align_top, 'إحضار للأمام', _bringFront),
+            _ctxIcon(Icons.vertical_align_bottom, 'إرسال للخلف', _sendBack),
+            _ctxIcon(Icons.copy, 'تكرار', () => st.duplicateSelected()),
+            _ctxIcon(Icons.delete_outline, 'حذف', () => st.deleteSelected(),
+                danger: true),
+            const SizedBox(width: 8),
+            _ctxWide('المظهر',
+                () => _openPanel('المظهر — تعبئة وحدود وتدرج', AppearancePanel(st))),
+            const SizedBox(width: 6),
+            _ctxWide('التحويل',
+                () => _openPanel('التحويل (Transform)', TransformPanel(st))),
+            const SizedBox(width: 6),
+            _ctxWide('باثفايندر',
+                () => _openPanel('باثفايندر (Pathfinder)', PathfinderPanel(st, onRun: _pathfinder))),
+          ],
+        ),
+      );
+    }
+    if (sel.length > 1) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          children: [
+            Text('محدد: ${sel.length} عنصر',
+                style: const TextStyle(fontSize: 13)),
+            const SizedBox(width: 8),
+            _ctxWide('المحاذاة',
+                () => _openPanel('المحاذاة والتوزيع', AlignPanel(st))),
+            const SizedBox(width: 6),
+            _ctxWide('إلغاء التحديد', () => st.clearSelection()),
+          ],
+        ),
+      );
+    }
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Text(
+        'اضغط على أي عنصر في اللوحة لتحديده، أو أضف شكلاً أو نصاً من الشريط الجانبي',
+        style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+      ),
+    );
+  }
+
+  Widget _ctxChip(String label, int color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: KColors.card2,
+          border: Border.all(color: KColors.line),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: Color(color),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: KColors.line),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ctxIcon(IconData icon, String tip, VoidCallback onTap,
+      {bool danger = false}) {
+    return IconButton(
+      icon: Icon(icon,
+          size: 20, color: danger ? KColors.danger : KColors.ink),
+      tooltip: tip,
+      onPressed: onTap,
+    );
+  }
+
+  Widget _ctxWide(String label, VoidCallback onTap) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 34),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+
+  void _bringFront() {
+    final o = st.singleSelection;
+    if (o == null) return;
+    st.pushHistory();
+    final layer = st.activeLayer;
+    layer.objects.remove(o);
+    layer.objects.add(o);
+    st.touch();
+  }
+
+  void _sendBack() {
+    final o = st.singleSelection;
+    if (o == null) return;
+    st.pushHistory();
+    final layer = st.activeLayer;
+    layer.objects.remove(o);
+    layer.objects.insert(0, o);
+    st.touch();
+  }
+
+  // ---------------------------------------------------------------- panels
+
+  void _openPanel(String title, Widget panel) {
+    showKhattatSheet(context, title, panel);
+  }
+
+  void _openTextPanel() {
+    _openPanel(
+      'النصوص والخطوط',
+      TextPanel(st, _fonts, () => setState(() {}),
+          onConvertToOutlines: _convertToOutlines),
+    );
+  }
+
+  void _openPlPanel() {
+    _openPanel(
+      'أدوات PixelLab — الكل في مكان واحد',
+      PlPanel(
+        st: st,
+        registry: _fonts,
+        onFontsChanged: () => setState(() {}),
+        onTrace: _traceImage,
+        onPickImage: _pickImageBytes,
+        onExport: () => _showExportSheet(context),
+        onOpen: _openPanel,
+        onConvertToOutlines: _convertToOutlines,
+      ),
+    );
+  }
+
+  /// Close the current sheet, then run the action (so dialogs opened
+  /// by the action don't fight the closing sheet).
+  void _closeSheetThen(VoidCallback action) {
+    Navigator.of(context).pop();
+    Future<void>.delayed(const Duration(milliseconds: 120), action);
+  }
+
+  // ---------------------------------------------------------------- File / Edit / View sheets
+
+  void _openFileSheet() {
+    showKhattatSheet(
+      context,
+      'ملف',
+      Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 22),
-          Text(label, style: const TextStyle(fontSize: 10)),
+          KMenuRow(
+              icon: Icons.note_add,
+              label: 'مشروع جديد',
+              onTap: () => _closeSheetThen(_newDocument)),
+          KMenuRow(
+              icon: Icons.folder_open,
+              label: 'فتح مشروع…',
+              onTap: () => _closeSheetThen(_openProject)),
+          KMenuRow(
+              icon: Icons.save,
+              label: 'حفظ',
+              onTap: () => _closeSheetThen(_saveProject)),
+          KMenuRow(
+              icon: Icons.file_upload,
+              label: 'استيراد ملف…',
+              hint: 'SVG وPDF و.ai المتوافق مع PDF وJSON والخطوط والصور',
+              onTap: () => _closeSheetThen(_importFile)),
+          KMenuRow(
+              icon: Icons.share,
+              label: 'تصدير…',
+              hint: 'SVG وPDF وPNG وملف المشروع',
+              onTap: () => _closeSheetThen(() => _showExportSheet(context))),
+          KMenuRow(
+              icon: Icons.info_outline,
+              label: 'حول خطاط',
+              onTap: () => _closeSheetThen(_showAbout)),
         ],
       ),
     );
   }
 
-  // ---------------------------------------------------------------- menus
-
-  void _onFileMenu(String v) {
-    switch (v) {
-      case 'new':
-        _newDocument();
-        break;
-      case 'open':
-        _openProject();
-        break;
-      case 'save':
-        _saveProject();
-        break;
-      case 'import':
-        _importFile();
-        break;
-      case 'export':
-        _showExportSheet(context);
-        break;
-      case 'about':
-        showDialog<void>(
-          context: context,
-          builder: (context) => const AlertDialog(
-            title: Text('Vector — فيكتور 0.1.0'),
-            content: Text(
-              'Illustrator-like vector drawing for Android.\n\n'
-              'Shapes, Pen Tool, Arabic calligraphy brushes, fonts with '
-              'OpenType + madd, Image Trace, SVG/PDF import & export.\n\n'
-              'Fonts bundled here are SIL OFL (Google Fonts).',
-            ),
+  void _openEditSheet() {
+    showKhattatSheet(
+      context,
+      'تحرير',
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KMenuRow(
+              icon: Icons.undo,
+              label: 'تراجع (Undo)',
+              onTap: () => _closeSheetThen(st.undo)),
+          KMenuRow(
+              icon: Icons.redo,
+              label: 'إعادة (Redo)',
+              onTap: () => _closeSheetThen(st.redo)),
+          KMenuRow(
+              icon: Icons.copy,
+              label: 'تكرار العنصر',
+              onTap: () => _closeSheetThen(st.duplicateSelected)),
+          KMenuRow(
+              icon: Icons.delete_outline,
+              label: 'حذف العنصر',
+              danger: true,
+              onTap: () => _closeSheetThen(st.deleteSelected)),
+          KMenuRow(
+              icon: Icons.select_all,
+              label: 'تحديد الكل',
+              onTap: () => _closeSheetThen(st.selectAll)),
+          KMenuRow(
+              icon: Icons.shape_line,
+              label: 'تحويل النص المحدد لخطوط',
+              onTap: () => _closeSheetThen(() {
+                    final o = st.singleSelection;
+                    if (o != null && o.kind == VecKind.text) {
+                      _convertToOutlines(o);
+                    }
+                  })),
+          const Divider(color: KColors.line),
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Text('باثفايندر',
+                style: TextStyle(
+                    fontSize: 13,
+                    color: KColors.inkSoft,
+                    fontWeight: FontWeight.w600)),
           ),
-        );
-        break;
-    }
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _pfChip('اتحاد', ui.PathOperation.union),
+              _pfChip('طرح', ui.PathOperation.difference),
+              _pfChip('تقاطع', ui.PathOperation.intersect),
+              _pfChip('استثناء', ui.PathOperation.xor),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
-  void _onEditMenu(String v) {
-    switch (v) {
-      case 'undo':
-        st.undo();
-        break;
-      case 'redo':
-        st.redo();
-        break;
-      case 'duplicate':
-        st.duplicateSelected();
-        break;
-      case 'delete':
-        st.deleteSelected();
-        break;
-      case 'selectAll':
-        st.selectAll();
-        break;
-      case 'outlines':
-        final o = st.singleSelection;
-        if (o != null && o.kind == VecKind.text) _convertToOutlines(o);
-        break;
-      case 'union':
-        _pathfinder(ui.PathOperation.union, 'Union');
-        break;
-      case 'subtract':
-        _pathfinder(ui.PathOperation.difference, 'Subtract');
-        break;
-      case 'intersect':
-        _pathfinder(ui.PathOperation.intersect, 'Intersect');
-        break;
-      case 'exclude':
-        _pathfinder(ui.PathOperation.xor, 'Exclude');
-        break;
-    }
+  Widget _pfChip(String label, ui.PathOperation op) {
+    return ElevatedButton(
+      onPressed: () => _closeSheetThen(() => _pathfinder(op, label)),
+      child: Text(label),
+    );
   }
 
-  void _onViewMenu(String v) {
-    final size = MediaQuery.of(context).size;
-    switch (v) {
-      case 'fit':
-        st.zoomToFit(Size(size.width, size.height - 200));
-        break;
-      case 'in':
-        st.scale = (st.scale * 1.25).clamp(0.05, 30);
-        st.touch();
-        break;
-      case 'out':
-        st.scale = (st.scale / 1.25).clamp(0.05, 30);
-        st.touch();
-        break;
-      case '100':
-        st.scale = 1;
-        st.touch();
-        break;
-    }
+  void _openViewSheet() {
+    final wCtrl = TextEditingController(
+        text: st.doc.artboardW.toStringAsFixed(0));
+    final hCtrl = TextEditingController(
+        text: st.doc.artboardH.toStringAsFixed(0));
+    showKhattatSheet(
+      context,
+      'عرض',
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('الزوم',
+              style: TextStyle(fontSize: 13, color: KColors.inkSoft)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                  onPressed: () => _closeSheetThen(() {
+                        final size = MediaQuery.of(context).size;
+                        st.zoomToFit(Size(size.width, size.height - 200));
+                      }),
+                  child: const Text('ملاءمة')),
+              OutlinedButton(
+                  onPressed: () => _closeSheetThen(() {
+                        st.scale = 1;
+                        st.touch();
+                      }),
+                  child: const Text('100%')),
+              OutlinedButton(
+                  onPressed: () => _closeSheetThen(_zoomIn),
+                  child: const Text('تكبير')),
+              OutlinedButton(
+                  onPressed: () => _closeSheetThen(_zoomOut),
+                  child: const Text('تصغير')),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Text('مقاس لوحة الرسم',
+              style: TextStyle(fontSize: 13, color: KColors.inkSoft)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              SizedBox(
+                width: 82,
+                child: TextField(
+                  controller: wCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'العرض',
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 82,
+                child: TextField(
+                  controller: hCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'الارتفاع',
+                    isDense: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () {
+                  final w = double.tryParse(wCtrl.text);
+                  final h = double.tryParse(hCtrl.text);
+                  if (w != null && h != null && w > 0 && h > 0) {
+                    st.pushHistory();
+                    st.doc.artboardW = w.clamp(10, 8000);
+                    st.doc.artboardH = h.clamp(10, 8000);
+                    st.touch();
+                    Navigator.of(context).pop();
+                    _snack('تم تغيير مقاس لوحة الرسم.');
+                  }
+                },
+                child: const Text('تطبيق المقاس'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'أو اضغط على مساحة فارغة في اللوحة لتحديدها، ثم اسحب المقابض البرتقالية لتغيير مقاسها بيدك.',
+            style: TextStyle(fontSize: 12, color: KColors.inkSoft),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAbout() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => const AlertDialog(
+        title: Text('خطاط 0.2.0'),
+        content: Text(
+          'تطبيق رسم فيكتور على طريقة إليستريتور، لأندرويد.\n\n'
+          'أشكال، بن تول، فرش خط عربي، خطوط OpenType مع المدّ، '
+          'تتبّع صورة، استيراد وتصدير SVG/PDF.\n\n'
+          'الخطوط المضمّنة مرخّصة SIL OFL (Google Fonts).',
+        ),
+      ),
+    );
   }
 
   void _pathfinder(ui.PathOperation op, String name) {
     final ok = st.pathfinder(op, name);
     if (!ok) {
-      _snack('Pathfinder needs exactly 2 selected shapes/paths.');
+      _snack('الباثفايندر يحتاج شكلين أو مسارين محددين بالضبط.');
     }
   }
 
@@ -372,26 +810,27 @@ class _EditorScreenState extends State<EditorScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('New text'),
+        title: const Text('نص جديد'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           textDirection: ui.TextDirection.rtl,
+          decoration: const InputDecoration(hintText: 'اكتب النص هنا'),
           style: TextStyle(fontFamily: st.textFontFamily, fontSize: 28),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: const Text('إلغاء')),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Add')),
+              child: const Text('إضافة')),
         ],
       ),
     );
     if (ok != true || ctrl.text.isEmpty) return;
     final obj = VecObject(
-      name: 'Text',
+      name: 'نص',
       kind: VecKind.text,
       x: docPoint.dx,
       y: docPoint.dy,
@@ -412,9 +851,9 @@ class _EditorScreenState extends State<EditorScreen> {
     if (o != null) {
       o.fill = o.fill.copyWith(color: obj.fill.color);
       st.touch();
-      _snack('Picked fill colour from ${obj.name}.');
+      _snack('تم أخذ لون التعبئة من «${obj.name}».');
     } else {
-      _snack('Select an object first, then tap another to pick its colour.');
+      _snack('حدد عنصراً أولاً، ثم اضغط على عنصر آخر لأخذ لونه.');
     }
   }
 
@@ -423,12 +862,13 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _convertToOutlines(VecObject o) async {
     final bytes = await loadFontBytes(o.fontFamily);
     if (bytes == null) {
-      _snack('This font has no TTF file available for outlines (imported fonts are outlined in the next version).');
+      _snack(
+          'هذا الخط ليس له ملف TTF متاح للخطوط (الخطوط المستوردة تُحوَّل في إصدار قادم).');
       return;
     }
     final font = TtfFont.load(bytes);
     if (font == null) {
-      _snack('Could not parse this font file.');
+      _snack('تعذّر قراءة ملف الخط.');
       return;
     }
     final shaped = ArabicShaper.shape(o.text);
@@ -451,12 +891,12 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     final bounds = path.getBounds();
     if (bounds.width <= 0 || bounds.height <= 0) {
-      _snack('No outlines produced for this text.');
+      _snack('لم تُنتَج خطوط لهذا النص.');
       return;
     }
     final segs = NibEngine.pathToSegments(path);
     final outlined = VecObject(
-      name: '${o.name} outlines',
+      name: '${o.name} خطوط',
       kind: VecKind.path,
       x: o.x + bounds.left,
       y: o.y + bounds.top,
@@ -484,44 +924,44 @@ class _EditorScreenState extends State<EditorScreen> {
       ..clear()
       ..add(outlined.id);
     st.touch();
-    _snack('Text converted to vector outlines.');
+    _snack('تم تحويل النص لخطوط فيكتور.');
   }
 
   // ---------------------------------------------------------------- files
 
   Future<void> _newDocument() async {
-    final name = await _askText('New document', 'Untitled');
+    final name = await _askText('مستند جديد', 'بدون عنوان');
     if (name == null) return;
     setState(() {
-      st = EditorState(VecDocument(name: name.isEmpty ? 'Untitled' : name));
+      st = EditorState(VecDocument(name: name.isEmpty ? 'بدون عنوان' : name));
     });
-    _snack('New document created.');
+    _snack('تم إنشاء مستند جديد.');
   }
 
   Future<void> _saveProject() async {
     var name = st.doc.name;
-    if (name == 'Untitled') {
-      final n = await _askText('Save project as', 'Untitled');
+    if (name == 'بدون عنوان') {
+      final n = await _askText('حفظ المشروع باسم', 'بدون عنوان');
       if (n == null || n.isEmpty) return;
       name = n;
       st.doc.name = name;
     }
     await ProjectIo.save(st.doc);
-    _snack('Saved “$name”.');
+    _snack('تم الحفظ: «$name».');
     setState(() {});
   }
 
   Future<void> _openProject() async {
     final names = await ProjectIo.listProjects();
     if (names.isEmpty) {
-      _snack('No saved projects yet.');
+      _snack('لا توجد مشاريع محفوظة بعد.');
       return;
     }
     if (!mounted) return;
     final picked = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Open project'),
+        title: const Text('فتح مشروع'),
         children: names
             .map((n) => SimpleDialogOption(
                   onPressed: () => Navigator.pop(context, n),
@@ -533,26 +973,28 @@ class _EditorScreenState extends State<EditorScreen> {
     if (picked == null) return;
     final doc = await ProjectIo.load(picked);
     if (doc == null) {
-      _snack('Could not open “$picked”.');
+      _snack('تعذّر فتح «$picked».');
       return;
     }
     setState(() {
       st = EditorState(doc);
     });
-    _snack('Opened “$picked”.');
+    _snack('تم فتح «$picked».');
   }
 
   Future<void> _importFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['svg', 'pdf', 'ai', 'json', 'ttf', 'otf', 'png', 'jpg', 'jpeg'],
+      allowedExtensions: [
+        'svg', 'pdf', 'ai', 'json', 'ttf', 'otf', 'png', 'jpg', 'jpeg'
+      ],
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;
     final bytes = file.bytes;
     if (bytes == null) {
-      _snack('Could not read the file.');
+      _snack('تعذّر قراءة الملف.');
       return;
     }
     final ext = (file.extension ?? '').toLowerCase();
@@ -564,7 +1006,7 @@ class _EditorScreenState extends State<EditorScreen> {
             name: file.name,
           );
           setState(() => st = EditorState(doc));
-          _snack('SVG imported: ${doc.allObjects.length} object(s).');
+          _snack('تم استيراد SVG: ${doc.allObjects.length} عنصر.');
           break;
         case 'pdf':
         case 'ai':
@@ -573,18 +1015,20 @@ class _EditorScreenState extends State<EditorScreen> {
             name: file.name,
           );
           setState(() => st = EditorState(doc));
-          _snack('PDF${ext == 'ai' ? ' (.ai PDF-compatible)' : ''} imported: ${doc.allObjects.length} path(s).');
+          _snack(
+              'تم استيراد PDF${ext == 'ai' ? ' (.ai المتوافق مع PDF)' : ''}: ${doc.allObjects.length} مسار.');
           break;
         case 'json':
           final doc = VecDocument.fromJsonString(String.fromCharCodes(bytes));
           setState(() => st = EditorState(doc));
-          _snack('Project imported.');
+          _snack('تم استيراد المشروع.');
           break;
         case 'ttf':
         case 'otf':
           final font = await _fonts.importFont(file.name, bytes);
           setState(() {});
-          _snack('Font imported as “${font.displayName}”. Rename it in the Text panel.');
+          _snack(
+              'تم استيراد الخط «${font.displayName}». غيّر اسمه من لوحة النص.');
           break;
         case 'png':
         case 'jpg':
@@ -592,10 +1036,10 @@ class _EditorScreenState extends State<EditorScreen> {
           await _addImageObject(bytes, file.name);
           break;
         default:
-          _snack('Unsupported file type: .$ext');
+          _snack('نوع ملف غير مدعوم: .$ext');
       }
     } catch (e) {
-      _snack('Import failed: $e');
+      _snack('فشل الاستيراد: $e');
     }
   }
 
@@ -615,7 +1059,7 @@ class _EditorScreenState extends State<EditorScreen> {
     // Cache the decoded image for the canvas painter.
     VectorImageCache.put(obj.id, img);
     st.addObject(obj);
-    _snack('Image added to the canvas.');
+    _snack('تمت إضافة الصورة للوحة.');
   }
 
   Future<List<int>?> _pickImageBytes() async {
@@ -646,7 +1090,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Export'),
+        title: const Text('تصدير'),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'svg'),
@@ -658,11 +1102,11 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'png'),
-            child: const Text('PNG (artboard)'),
+            child: const Text('PNG (لوحة الرسم)'),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, 'json'),
-            child: const Text('Project JSON'),
+            child: const Text('ملف المشروع JSON'),
           ),
         ],
       ),
@@ -676,32 +1120,32 @@ class _EditorScreenState extends State<EditorScreen> {
           final svg = SvgIo.exportDocument(st.doc);
           final f = io.File('${dir.path}/$safe.svg');
           await f.writeAsString(svg);
-          _snack('SVG saved: ${f.path}');
+          _snack('تم حفظ SVG: ${f.path}');
           break;
         case 'pdf':
           final pdfBytes = await PdfIo.exportDocument(st.doc);
           final f = io.File('${dir.path}/$safe.pdf');
           await f.writeAsBytes(pdfBytes);
-          _snack('PDF saved: ${f.path}');
+          _snack('تم حفظ PDF: ${f.path}');
           break;
         case 'png':
           final png = await _capturePng();
           if (png == null) {
-            _snack('PNG capture failed.');
+            _snack('فشل التقاط PNG.');
             break;
           }
           final f = io.File('${dir.path}/$safe.png');
           await f.writeAsBytes(png);
-          _snack('PNG saved: ${f.path}');
+          _snack('تم حفظ PNG: ${f.path}');
           break;
         case 'json':
           final f = io.File('${dir.path}/$safe.vector.json');
           await f.writeAsString(st.doc.toJsonString());
-          _snack('Project JSON saved: ${f.path}');
+          _snack('تم حفظ ملف المشروع: ${f.path}');
           break;
       }
     } catch (e) {
-      _snack('Export failed: $e');
+      _snack('فشل التصدير: $e');
     }
   }
 
@@ -728,8 +1172,12 @@ class _EditorScreenState extends State<EditorScreen> {
         title: Text(title),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('OK')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إلغاء')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+              child: const Text('تم')),
         ],
       ),
     );
@@ -737,5 +1185,18 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _snack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+}
+
+class _RailSep extends StatelessWidget {
+  const _RailSep();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 1,
+      color: KColors.line,
+      margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+    );
   }
 }
