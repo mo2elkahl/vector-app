@@ -22,3 +22,15 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Old plugin modules must compile against Flutter 3.50.1's default SDK (36);
+// file_picker 8.3.7 hardcodes 34 while its AAR deps require 36.
+subprojects {
+afterEvaluate {
+if (project.plugins.hasPlugin("com.android.library")) {
+project.extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+compileSdk = 36
+}
+}
+}
+}
