@@ -1,1 +1,67 @@
-aW1wb3J0IGphdmEudXRpbC5Qcm9wZXJ0aWVzCgpwbHVnaW5zIHsKICAgIGlkKCJjb20uYW5kcm9pZC5hcHBsaWNhdGlvbiIpCiAgICAvLyBUaGUgRmx1dHRlciBHcmFkbGUgUGx1Z2luIG11c3QgYmUgYXBwbGllZCBhZnRlciB0aGUgQW5kcm9pZCBhbmQgS290bGluIEdyYWRsZSBwbHVnaW5zLgogICAgaWQoImRldi5mbHV0dGVyLmZsdXR0ZXItZ3JhZGxlLXBsdWdpbiIpCn0KCmFuZHJvaWQgewogICAgbmFtZXNwYWNlID0gImNvbS5tbzJlbGthaGwudmVjdG9yIgogICAgY29tcGlsZVNkayA9IGZsdXR0ZXIuY29tcGlsZVNka1ZlcnNpb24KICAgIG5ka1ZlcnNpb24gPSBmbHV0dGVyLm5ka1ZlcnNpb24KCiAgICBjb21waWxlT3B0aW9ucyB7CiAgICAgICAgc291cmNlQ29tcGF0aWJpbGl0eSA9IEphdmFWZXJzaW9uLlZFUlNJT05fMTcKICAgICAgICB0YXJnZXRDb21wYXRpYmlsaXR5ID0gSmF2YVZlcnNpb24uVkVSU0lPTl8xNwogICAgfQoKICAgIGRlZmF1bHRDb25maWcgewogICAgICAgIC8vIFRPRE86IFNwZWNpZnkgeW91ciBvd24gdW5pcXVlIEFwcGxpY2F0aW9uIElEIChodHRwczovL2RldmVsb3Blci5hbmRyb2lkLmNvbS9zdHVkaW8vYnVpbGQvYXBwbGljYXRpb24taWQuaHRtbCkuCiAgICAgICAgYXBwbGljYXRpb25JZCA9ICJjb20ubW8yZWxrYWhsLnZlY3RvciIKICAgICAgICAvLyBZb3UgY2FuIHVwZGF0ZSB0aGUgZm9sbG93aW5nIHZhbHVlcyB0byBtYXRjaCB5b3VyIGFwcGxpY2F0aW9uIG5lZWRzLgogICAgICAgIC8vIEZvciBtb3JlIGluZm9ybWF0aW9uLCBzZWU6IGh0dHBzOi8vZmx1dHRlci5kZXYvdG8vcmV2aWV3LWdyYWRsZS1jb25maWcuCiAgICAgICAgbWluU2RrID0gZmx1dHRlci5taW5TZGtWZXJzaW9uCiAgICAgICAgdGFyZ2V0U2RrID0gZmx1dHRlci50YXJnZXRTZGtWZXJzaW9uCiAgICAgICAgdmVyc2lvbkNvZGUgPSBmbHV0dGVyLnZlcnNpb25Db2RlCiAgICAgICAgdmVyc2lvbk5hbWUgPSBmbHV0dGVyLnZlcnNpb25OYW1lCiAgICB9CgogICAgLy8gSW5kZXBlbmRlbnQgVmVjdG9yIHJlbGVhc2Uga2V5LCBnZW5lcmF0ZWQgYW5kIGtlcHQgb3V0c2lkZSB0aGUgcmVwbwogICAgLy8gKG5ldmVyIGNvbW1pdHRlZCwgbmV2ZXIgc2VudCBpbiBtZXNzYWdlcykuIFNhbWUgcGF0dGVybiBhcyB0aGUgU2VlcmFoIGFwcC4KICAgIHZhbCBrZXlQcm9wc0ZpbGUgPSBGaWxlKFN5c3RlbS5nZXRlbnYoIkhPTUUiKSwgIi52ZWN0b3Ita2V5cy9rZXkucHJvcGVydGllcyIpCiAgICB2YWwgaGFzUmVsZWFzZUtleSA9IGtleVByb3BzRmlsZS5leGlzdHMoKQogICAgaWYgKGhhc1JlbGVhc2VLZXkpIHsKICAgICAgICB2YWwga2V5UHJvcHMgPSBQcm9wZXJ0aWVzKCkuYXBwbHkgeyBrZXlQcm9wc0ZpbGUuaW5wdXRTdHJlYW0oKS51c2UgeyBsb2FkKGl0KSB9IH0KICAgICAgICBzaWduaW5nQ29uZmlncyB7CiAgICAgICAgICAgIGNyZWF0ZSgicmVsZWFzZSIpIHsKICAgICAgICAgICAgICAgIGtleUFsaWFzID0ga2V5UHJvcHNbImtleUFsaWFzIl0gYXMgU3RyaW5nCiAgICAgICAgICAgICAgICBrZXlQYXNzd29yZCA9IGtleVByb3BzWyJrZXlQYXNzd29yZCJdIGFzIFN0cmluZwogICAgICAgICAgICAgICAgc3RvcmVGaWxlID0gZmlsZShrZXlQcm9wc1sic3RvcmVGaWxlIl0gYXMgU3RyaW5nKQogICAgICAgICAgICAgICAgc3RvcmVQYXNzd29yZCA9IGtleVByb3BzWyJzdG9yZVBhc3N3b3JkIl0gYXMgU3RyaW5nCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9CgogICAgYnVpbGRUeXBlcyB7CiAgICAgICAgcmVsZWFzZSB7CiAgICAgICAgICAgIGlzTWluaWZ5RW5hYmxlZCA9IGZhbHNlCiAgICAgICAgICAgIGlzU2hyaW5rUmVzb3VyY2VzID0gZmFsc2UKICAgICAgICAgICAgc2lnbmluZ0NvbmZpZyA9IGlmIChoYXNSZWxlYXNlS2V5KSB7CiAgICAgICAgICAgICAgICBzaWduaW5nQ29uZmlncy5nZXRCeU5hbWUoInJlbGVhc2UiKQogICAgICAgICAgICB9IGVsc2UgewogICAgICAgICAgICAgICAgc2lnbmluZ0NvbmZpZ3MuZ2V0QnlOYW1lKCJkZWJ1ZyIpCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0KCmtvdGxpbiB7CiAgICBjb21waWxlck9wdGlvbnMgewogICAgICAgIGp2bVRhcmdldCA9IG9yZy5qZXRicmFpbnMua290bGluLmdyYWRsZS5kc2wuSnZtVGFyZ2V0LkpWTV8xNwogICAgfQp9CgpmbHV0dGVyIHsKICAgIHNvdXJjZSA9ICIuLi8uLiIKfQo=
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "com.mo2elkahl.vector"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.mo2elkahl.vector"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = flutter.minSdkVersion
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    // Independent Vector release key, generated and kept outside the repo
+    // (never committed, never sent in messages). Same pattern as the Seerah app.
+    val keyPropsFile = File(System.getenv("HOME"), ".vector-keys/key.properties")
+    val hasReleaseKey = keyPropsFile.exists()
+    if (hasReleaseKey) {
+        val keyProps = Properties().apply { keyPropsFile.inputStream().use { load(it) } }
+        signingConfigs {
+            create("release") {
+                keyAlias = keyProps["keyAlias"] as String
+                keyPassword = keyProps["keyPassword"] as String
+                storeFile = file(keyProps["storeFile"] as String)
+                storePassword = keyProps["storePassword"] as String
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}=
